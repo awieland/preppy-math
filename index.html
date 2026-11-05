@@ -44,15 +44,30 @@
       font-size: 1.4rem;
       margin-bottom: 0.5rem;
     }
+    #problem-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+      min-height: 5.5rem;
+      width: 100%;
+    }
     #problem {
-      font-size: 3rem;
+      font-size: clamp(2.3rem, 8vw, 3rem);
       margin: 1rem 0;
       min-height: 3.5rem;
+      white-space: nowrap;
     }
     #feedback {
-      height: 1.8rem;
-      margin-bottom: 0.5rem;
-      font-size: 1.5rem;
+      font-size: 2rem;
+      line-height: 1;
+      text-align: left;
+    }
+    #correction {
+      min-height: 3.5rem;
+      margin-top: 0.2rem;
+      font-size: clamp(2.3rem, 8vw, 3rem);
+      font-weight: bold;
     }
     #summary {
       margin-top: 0.5rem;
@@ -70,7 +85,8 @@
       font-size: 1.4rem;
       padding: 0.7rem 1.4rem;
       cursor: pointer;
-      transition: background-color 0.2s ease, opacity 0.2s ease, transform 0.3s ease, color 0.2s ease;
+      transition: background-color 0.2s ease, opacity 0.2s ease,
+                  transform 0.3s ease, color 0.2s ease;
     }
     #reset:hover {
       background-color: #ff9fb3;
@@ -80,14 +96,11 @@
       cursor: not-allowed;
     }
 
-    /* Pulse animation */
     @keyframes pulse {
       0% { transform: scale(1); }
       50% { transform: scale(1.05); }
       100% { transform: scale(1); }
     }
-
-    /* ✅ Enhanced visibility for Get ready... */
     #reset.pulsing {
       animation: pulse 1s ease-in-out infinite;
       background-color: #ffd6e0 !important;
@@ -121,7 +134,6 @@
     }
   </style>
 </head>
-
 <body>
   <h1>Math Facts Practice</h1>
   <div id="setup">
@@ -149,18 +161,20 @@
 
   <div id="game-container">
     <div id="timer">Time: 60</div>
-    <div id="problem"></div>
-    <div id="feedback"></div>
+    <div id="problem-row">
+      <div id="problem"></div>
+      <div id="feedback" aria-live="polite"></div>
+    </div>
+    <div id="correction" aria-live="polite"></div>
     <div id="summary"></div>
-
     <button id="reset">Start</button>
-
     <div id="keypad"></div>
   </div>
 
   <script>
     const problemEl = document.getElementById('problem');
     const feedbackEl = document.getElementById('feedback');
+    const correctionEl = document.getElementById('correction');
     const timerEl = document.getElementById('timer');
     const keypadEl = document.getElementById('keypad');
     const summaryEl = document.getElementById('summary');
@@ -171,12 +185,16 @@
 
     let num1, num2, answer;
     let input = '';
+    let currentExpression = '';
     let correct = 0;
     let total = 0;
     let timeLeft = 60;
-    let timer;
+    let timer = null;
+    let countdownTimeout = null;
+    let answerTimeout = null;
     let lastProblem = '';
-    let roundActive = false;
+    let gameState = 'idle'; // idle, countdown, running, correction, finished
+    let inputLocked = true;
 
     function updateFixedLabel() {
       fixedLabelEl.textContent = {
@@ -186,132 +204,201 @@
       }[operationEl.value];
     }
 
-    function newProblem() {
-      if (!roundActive) return;
+    function getOperatorSymbol(operation) {
+      return operation === '-' ? '−' : operation === 'x' ? '×' : '+';
+    }
 
-      const op = operationEl.value;
+    function newProblem() {
+      if (gameState !== 'running') return;
+
+      const operation = operationEl.value;
       const fixed = fixedValueEl.value;
-      let expr = '';
 
       do {
         num1 = Math.floor(Math.random() * 10);
-        num2 = fixed === '' ? Math.floor(Math.random() * 10) : parseInt(fixed);
+        num2 = fixed === '' ? Math.floor(Math.random() * 10) : Number.parseInt(fixed, 10);
 
-        switch (op) {
+        switch (operation) {
           case '+':
             answer = num1 + num2;
-            expr = `${num1} + ${num2}`;
             break;
           case '-':
             if (num1 < num2) [num1, num2] = [num2, num1];
             answer = num1 - num2;
-            expr = `${num1} − ${num2}`;
             break;
           case 'x':
             answer = num1 * num2;
-            expr = `${num1} x ${num2}`;
             break;
         }
-      } while (expr === lastProblem);
 
-      lastProblem = expr;
-      problemEl.textContent = `${expr} = ?`;
-      feedbackEl.textContent = '';
+        currentExpression = `${num1} ${getOperatorSymbol(operation)} ${num2}`;
+      } while (currentExpression === lastProblem);
+
+      lastProblem = currentExpression;
       input = '';
+      inputLocked = false;
+      problemEl.textContent = `${currentExpression} = ?`;
+      feedbackEl.textContent = '';
+      correctionEl.textContent = '';
       summaryEl.textContent = '';
     }
 
     function updateTimer() {
-      if (timeLeft > 0) {
+      if (gameState !== 'running') return;
+
+      if (timeLeft > 1) {
         timeLeft--;
         timerEl.textContent = `Time: ${timeLeft}`;
       } else {
-        clearInterval(timer);
-        roundActive = false;
-        resetBtn.textContent = 'Start';
-        showSummary();
+        timeLeft = 0;
+        timerEl.textContent = 'Time: 0';
+        endRound();
       }
+    }
+
+    function endRound() {
+      clearInterval(timer);
+      timer = null;
+      gameState = 'finished';
+      inputLocked = true;
+      resetBtn.disabled = false;
+      resetBtn.classList.remove('pulsing');
+      resetBtn.textContent = 'Start';
+      showSummary();
     }
 
     function showSummary() {
       const accuracy = total ? Math.round((correct / total) * 100) : 0;
       problemEl.textContent = `You got ${correct}/${total} correct (${accuracy}%)`;
+      feedbackEl.textContent = '';
+      correctionEl.textContent = '';
       summaryEl.textContent = '';
     }
 
+    function showCorrection() {
+      clearInterval(timer);
+      timer = null;
+      gameState = 'correction';
+      inputLocked = true;
+      problemEl.textContent = `${currentExpression} = ${input}`;
+      feedbackEl.textContent = '❌';
+      correctionEl.textContent = `${currentExpression} = ${answer}`;
+      resetBtn.disabled = false;
+      resetBtn.classList.remove('pulsing');
+      resetBtn.textContent = 'Continue';
+    }
+
+    function continueAfterCorrection() {
+      if (gameState !== 'correction') return;
+
+      gameState = 'running';
+      resetBtn.textContent = 'Reset';
+      newProblem();
+      timer = setInterval(updateTimer, 1000);
+    }
+
+    function startRound() {
+      clearInterval(timer);
+      clearTimeout(countdownTimeout);
+      clearTimeout(answerTimeout);
+      timer = null;
+      countdownTimeout = null;
+      answerTimeout = null;
+
+      gameState = 'countdown';
+      inputLocked = true;
+      timeLeft = 60;
+      correct = 0;
+      total = 0;
+      input = '';
+      lastProblem = '';
+
+      timerEl.textContent = 'Time: 60';
+      problemEl.textContent = '';
+      feedbackEl.textContent = '';
+      correctionEl.textContent = '';
+      summaryEl.textContent = '';
+      resetBtn.textContent = 'Get ready...';
+      resetBtn.disabled = true;
+      resetBtn.classList.add('pulsing');
+
+      countdownTimeout = setTimeout(() => {
+        if (gameState !== 'countdown') return;
+
+        countdownTimeout = null;
+        gameState = 'running';
+        resetBtn.disabled = false;
+        resetBtn.classList.remove('pulsing');
+        resetBtn.textContent = 'Reset';
+        newProblem();
+        timer = setInterval(updateTimer, 1000);
+      }, 2000);
+    }
+
     function handleInput(value) {
-      if (!roundActive) return;
+      if (gameState !== 'running' || inputLocked) return;
 
       if (value === 'backspace') {
         input = input.slice(0, -1);
-        problemEl.textContent = `${num1} ${operationEl.value} ${num2} = ${input}`;
+        problemEl.textContent = `${currentExpression} = ${input || '?'}`;
         return;
       }
 
       input += value;
-      problemEl.textContent = `${num1} ${operationEl.value} ${num2} = ${input}`;
+      problemEl.textContent = `${currentExpression} = ${input}`;
 
-      if (parseInt(input) === answer) {
-        feedbackEl.textContent = '✅';
+      if (Number.parseInt(input, 10) === answer) {
+        inputLocked = true;
         correct++;
         total++;
-        setTimeout(newProblem, 300);
-      } else if (input.length >= answer.toString().length) {
-        feedbackEl.textContent = '❌';
+        feedbackEl.textContent = '✅';
+        correctionEl.textContent = '';
+
+        answerTimeout = setTimeout(() => {
+          answerTimeout = null;
+          if (gameState === 'running') newProblem();
+        }, 300);
+      } else if (input.length >= String(answer).length) {
         total++;
-        setTimeout(newProblem, 500);
+        showCorrection();
       }
     }
 
     function buildKeypad() {
-      const layout = ['7','8','9','4','5','6','1','2','3','0','backspace'];
+      const layout = ['7', '8', '9', '4', '5', '6', '1', '2', '3', '0', 'backspace'];
       keypadEl.innerHTML = '';
+
       layout.forEach(key => {
         const btn = document.createElement('button');
         btn.classList.add('key');
+
         if (key === 'backspace') {
           btn.id = 'backspace';
           btn.innerHTML = '&#9003;';
+          btn.setAttribute('aria-label', 'Backspace');
         } else {
-        btn.textContent = key;
-        if (key === 'backspace') btn.innerHTML = '&#9003;';
-        if (key === '0') btn.id = 'key-0';
+          btn.textContent = key;
+          if (key === '0') btn.id = 'key-0';
         }
+
         btn.addEventListener('click', () => handleInput(key));
         keypadEl.appendChild(btn);
       });
     }
 
-    document.addEventListener('keydown', e => {
-      if (!roundActive) return;
-      if (e.key >= '0' && e.key <= '9') handleInput(e.key);
-      if (e.key === 'Backspace') handleInput('backspace');
+    document.addEventListener('keydown', event => {
+      if (gameState !== 'running') return;
+      if (event.key >= '0' && event.key <= '9') handleInput(event.key);
+      if (event.key === 'Backspace') handleInput('backspace');
     });
 
     resetBtn.addEventListener('click', () => {
-      // Always restart (even mid-round)
-      clearInterval(timer);
-      roundActive = false;
-      resetBtn.textContent = 'Get ready...';
-      resetBtn.disabled = true;
-      resetBtn.classList.add('pulsing');
-
-      timeLeft = 60;
-      correct = 0;
-      total = 0;
-      timerEl.textContent = 'Time: 60';
-      feedbackEl.textContent = '';
-      summaryEl.textContent = '';
-      problemEl.textContent = '';
-
-      setTimeout(() => {
-        resetBtn.disabled = false;
-        resetBtn.classList.remove('pulsing');
-        resetBtn.textContent = 'Reset';
-        roundActive = true;
-        newProblem();
-        timer = setInterval(updateTimer, 1000);
-      }, 2000);
+      if (gameState === 'correction') {
+        continueAfterCorrection();
+      } else if (gameState !== 'countdown') {
+        // Start a new round, or immediately restart the current round.
+        startRound();
+      }
     });
 
     operationEl.addEventListener('change', updateFixedLabel);
@@ -319,17 +406,21 @@
     buildKeypad();
     updateFixedLabel();
 
-    // PWA service worker
+    // PWA service worker registration and update handling.
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('/service-worker.js').then(reg => {
-        reg.onupdatefound = () => {
+        reg.addEventListener('updatefound', () => {
           const newWorker = reg.installing;
-          newWorker.onstatechange = () => {
+          if (!newWorker) return;
+
+          newWorker.addEventListener('statechange', () => {
             if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
               window.location.reload();
             }
-          };
-        };
+          });
+        });
+      }).catch(error => {
+        console.error('Service worker registration failed:', error);
       });
     }
   </script>

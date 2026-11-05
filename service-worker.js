@@ -1,4 +1,4 @@
-const CURRENT_CACHE_NAME = 'math-practice-v6';
+const CURRENT_CACHE_NAME = 'math-practice-v7';
 const FILES_TO_CACHE = [
   './',
   './index.html',
