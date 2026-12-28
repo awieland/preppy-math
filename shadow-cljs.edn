@@ -4,5 +4,5 @@
  {:app
   {:target :browser
    :output-dir "public/js"
-   :asset-path "/js"
+   :asset-path "js"
    :modules {:main {:init-fn mathfacts.core/init}}}}}
