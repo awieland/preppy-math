@@ -1,2 +1,2 @@
 # preppy-math
-Math facts quiz that allows you to fix one of the operands, and whose aesthetics are agreeable to a tween girl.
+A math facts quiz PWA that allows you to fix one of the operands, and that has "preppy" aesthetics (it's a Gen Alpha thing).
