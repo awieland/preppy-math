@@ -1,0 +1,123 @@
+body {
+  font-family: 'Indie Flower', cursive;
+  background-color: #cce6ff;
+  color: #333;
+  margin: 0;
+  padding: 1rem;
+  min-height: 100vh;
+  box-sizing: border-box;
+  text-align: center;
+  font-size: 1.2rem;
+}
+#app {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+}
+h1 {
+  font-size: 2.6rem;
+  margin: 0.5rem 0;
+}
+#setup {
+  margin: 0.5rem;
+  label { margin-right: 0.3rem; }
+  select + label { margin-left: 0.6rem; }
+}
+select {
+  font-family: 'Indie Flower', cursive;
+  font-size: 1.1rem;
+  padding: 0.3rem;
+  border-radius: 8px;
+  border: none;
+  background-color: #ffb6c1;
+}
+#game-container {
+  margin-top: 1rem;
+  max-width: 400px;
+}
+#timer {
+  font-size: 1.4rem;
+  margin-bottom: 0.5rem;
+}
+#problem-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 5.5rem;
+  width: 100%;
+}
+#problem {
+  font-size: clamp(2.3rem, 8vw, 3rem);
+  margin: 1rem 0;
+  min-height: 3.5rem;
+  white-space: nowrap;
+}
+#feedback {
+  font-size: 2rem;
+  line-height: 1;
+  text-align: left;
+}
+#correction {
+  min-height: 3.5rem;
+  margin-top: 0.2rem;
+  font-size: clamp(2.3rem, 8vw, 3rem);
+  font-weight: bold;
+}
+#reset {
+  margin: 1rem 0 1.5rem 0;
+  background-color: #ffb6c1;
+  color: #333;
+  border: none;
+  border-radius: 12px;
+  font-family: 'Indie Flower', cursive;
+  font-size: 1.4rem;
+  padding: 0.7rem 1.4rem;
+  cursor: pointer;
+  transition: background-color 0.2s ease, opacity 0.2s ease,
+              transform 0.3s ease, color 0.2s ease;
+}
+#reset:hover {
+  background-color: #ff9fb3;
+}
+#reset:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+@keyframes pulse {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.05); }
+  100% { transform: scale(1); }
+}
+#reset.pulsing {
+  animation: pulse 1s ease-in-out infinite;
+  background-color: #ffd6e0 !important;
+  color: #663366;
+}
+
+#keypad {
+  display: grid;
+  grid-template-columns: repeat(3, 80px);
+  gap: 0.6rem;
+  justify-content: center;
+  margin-top: 1rem;
+}
+.key {
+  background-color: #ffb6c1;
+  border: none;
+  border-radius: 12px;
+  font-family: 'Indie Flower', cursive;
+  font-size: 1.8rem;
+  padding: 0.6rem;
+  cursor: pointer;
+  user-select: none;
+}
+.key:active { transform: scale(0.97); }
+#key-0 { grid-column: span 2; }
+#backspace {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}

@@ -1,0 +1,73 @@
+# Save as .github/workflows/pages.yml
+# Requires: repo Settings -> Pages -> Source: "GitHub Actions".
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: DeLaGuardo/setup-clojure@13
+        with:
+          cli: latest
+
+      - name: Cache dependencies
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.gitlibs
+          key: ${{ runner.os }}-deps-${{ hashFiles('deps.edn') }}
+          restore-keys: ${{ runner.os }}-deps-
+
+      - name: Compile (release build)
+        run: clojure -M -m shadow.cljs.devtools.cli release app
+
+      # Name the service worker's cache after the content being deployed.
+      # Files that haven't changed give the same id, so users are only
+      # prompted to update when something they cache actually changed.
+      - name: Stamp service worker cache version
+        run: |
+          BUILD_ID=$(find public -type f \
+              ! -name service-worker.js ! -name '*.edn' \
+            | LC_ALL=C sort | xargs sha256sum | sha256sum | cut -c1-12)
+          echo "Build id: $BUILD_ID"
+          sed -i "s/__BUILD_ID__/${BUILD_ID}/" public/service-worker.js
+          if grep -q "__BUILD_ID__" public/service-worker.js; then
+            echo "Service worker placeholder was not replaced" >&2
+            exit 1
+          fi
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: public
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
