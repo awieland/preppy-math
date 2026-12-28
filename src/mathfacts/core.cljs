@@ -61,8 +61,8 @@
 ;; PWA
 
 (defn- register-service-worker! []
-  (when (.-serviceWorker js/navigator)
-    (-> (.register js/navigator.serviceWorker "/service-worker.js")
+  (when (and (not js/goog.DEBUG) (.-serviceWorker js/navigator))
+    (-> (.register js/navigator.serviceWorker "service-worker.js")
         (.then (fn [reg]
                  (.addEventListener
                   reg "updatefound"
